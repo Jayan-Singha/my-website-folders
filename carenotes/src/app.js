@@ -196,6 +196,7 @@ const dayName=(d,full)=>{const x=dt(d);return full?`${DN[x.getUTCDay()]} ${x.get
 const nowStr=()=>'Today '+fmt(nowHM());
 
 /* ---------- brief features: handover with checklist, voice note, read-back and ID video ---------- */
+const BARS=24;
 const HO=['Checklist','Voice note','English note','ID video','Check and send'];
 const KIND={AM:'Morning shift',PM:'Afternoon shift',Sleepover:'Sleepover'};
 const guessShift=()=>{const h=+nowHM().slice(0,2);return h>=20||h<5?'Sleepover':h<13?'AM':'PM'};
@@ -249,7 +250,9 @@ function openForm(type){st.draft={t:nowHM()};if(type==='water')st.draft.drink='W
 const S={
 'c-today':()=>{const c=CC(),on=D.shift[c.id]==='on',sch=D.sched[c.id],dn=D.done[c.id]||[];const nx=sch.findIndex((_,k)=>!dn.includes(k));const hand=D.notes.find(n=>n.client===c.id);
  const al=D.carerAlerts.filter(a=>a.client===c.id&&!a.read);
+ const h=+nowHM().slice(0,2),hi=h<5?'Good night':h<12?'Good morning':h<17?'Good afternoon':'Good evening',pc=sch.length?Math.round(dn.length/sch.length*100):0,sw=summary(c.id).w;
  return{t:c.name,sub:on?`On shift since ${fmt(D.shiftStart[c.id])}`:c.shift,menu:1,body:`
+ <div class="hello"><div class="grow"><b>${hi}, ${esc(D.me.name)}</b><span>${esc(dayName(TODAY,1))} · ${on?`${esc(c.first)}'s shift is under way`:D.shift[c.id]==='done'?'Shift handed over':`Shift ${esc(c.shift.replace(/^Today /,'today '))}`}</span><span class="mini">${ic('drop')} ${(sw/1000).toFixed(2).replace(/0$/,'')} of ${c.water/1000} L water</span></div><div class="ring" style="--p:${pc}" role="img" aria-label="${dn.length} of ${sch.length} schedule items done"><span><b>${dn.length}/${sch.length}</b>done</span></div></div>
  <div class="pills">${c.flags.map(f=>`<span class="tag sand">${esc(f)}</span>`).join('')}</div>
  ${al.map(a=>`<button class="info" data-go="c-plan-read">${ic('bell')}<span><b>Care plan changed</b><br>${esc(a.text)}. Tap to read.</span></button>`).join('')}
  ${!on&&hand?`<button class="info" data-go="note:${hand.id}">${ic('msg')}<span><b>Handover from ${esc(hand.by)}</b><br>${esc(hand.text.slice(0,90))}${hand.text.length>90?'…':''}</span></button>`:''}
@@ -286,8 +289,10 @@ handover:()=>{const c=CC(),d=st.draft,s=st.ho.step,base=baseName();st.cf=null;le
   ${CHECKLIST.some(i=>isAlert(i.key,answers()[i.key]))?`<div class="warn">${ic('alert')}<span>Follow ${esc(c.first)}'s plan and tell the family now. Don't wait for this note.</span></div>`:''}`}
  else if(s===1){body=`<p class="hint">About 30 seconds in your own language. Say your name, the date, the shift, meals, medicines, activities, any seizures and any incidents.</p>
   <div class="lbl">Language</div>${chips('lang',LANGUAGES)}
-  <div class="card rec"><button class="btn${voice?' red':''}" data-act="voice">${ic(voice?'stop':'mic')} ${voice?'Stop recording':st.ho.audio?'Record again':'Record voice note'}</button>
-  <div class="lvl" aria-hidden="true"><span id="lvl"></span></div><p class="rtime" id="vtime" aria-live="polite"></p>
+  <div class="card rec"><div class="recwrap${voice?' on':''}"><button class="recbtn" data-act="voice" aria-label="${voice?'Stop recording':st.ho.audio?'Record again':'Record voice note'}">${ic(voice?'stop':'mic')}</button></div>
+  <div class="wave${voice?' on':''}" id="bars" aria-hidden="true">${'<i></i>'.repeat(BARS)}</div>
+  <p class="rbig${voice?' t':''}" id="vtime" aria-live="polite">${voice?'0:00':st.ho.audio?'Voice note saved':'Tap to record'}</p>
+  <p class="hint" id="vhint" style="text-align:center">${voice?'Speak clearly. Tap the square to stop.':st.ho.audio?'Listen back below, or tap the mic to record again.':'Aim for about 30 seconds.'}</p>
   ${st.ho.audio&&!voice?`<audio controls src="${url(st.ho.audio)}"></audio><p class="fname">${esc(base)}.wav</p>`:''}</div>`}
  else if(s===2){body=`<p class="hint">Write what you said in plain English, or ask a supervisor to help. Automatic translation is coming soon.</p>
   <div class="lbl">English note</div><textarea data-f="text" style="min-height:140px" placeholder="Meals, medicines and times, activities, any seizures, how ${esc(c.first)} seemed…">${esc(d.text||'')}</textarea>
@@ -431,7 +436,7 @@ function szScreen(){const c=CC(),z=st.sz;st.cf=[];let top;
 /* ---------- render ---------- */
 let tick=null;
 function render(){
- if(!st.role){app.innerHTML=`<div class="welcome"><div class="mark">C</div><h1>CareNotes</h1><p class="mute" style="margin:0">by CCDAS</p><p>Who are you today?</p>
+ if(!st.role){app.innerHTML=`<div class="welcome"><div class="mark">C</div><h1>CareNotes</h1><p class="mute" style="margin:0">by CCDAS</p><div class="feats"><span>Quick logs</span><span>Seizure timer</span><span>Voice reports</span><span>Family updates</span></div><p>Who are you today?</p>
  <button class="btn" data-role-pick="carer">${ic('users')} I'm a carer (${esc(D.me.name)})</button><button class="btn alt" data-role-pick="family">${ic('heart')} I'm family (Anita)</button>
  <p class="small mute">Sample people and notes are made up. Switch any time at the top.</p></div>`;persist();return}
  const [k,arg]=cur().split(':');const s=S[k](arg);const isTab=st.stack.length===1;
@@ -489,8 +494,10 @@ hoprev:()=>{saveFields();stopMedia();st.ho.step--;render();app.querySelector('.b
 honext:()=>{saveFields();if(!hoOk())return;stopMedia();st.ho.step++;render();app.querySelector('.body').scrollTo(0,0)},
 voice:async()=>{if(voice){clearInterval(recT);const r=voice;voice=null;st.ho.audio=await r.stop();render();return}
  try{voice=new VoiceRecorder();await voice.start()}catch{voice=null;toast('Please allow the microphone, then try again');return}
- render();recT=setInterval(()=>{if(!voice)return;const s=voice.elapsed();const e=document.getElementById('vtime');if(e)e.textContent=`Recording ${mmss(s)}${s>=30?' · you can stop now':''}`;
-  const l=document.getElementById('lvl');if(l)l.style.width=Math.round(voice.level()*100)+'%';if(s>=MAX_SECONDS)A.voice()},200)},
+ render();const hist=Array(BARS).fill(0);recT=setInterval(()=>{if(!voice)return;const s=voice.elapsed();const e=document.getElementById('vtime');if(e)e.textContent=mmss(s);
+  const h=document.getElementById('vhint');if(h&&s>=30)h.textContent='That is about 30 seconds. You can stop now.';
+  hist.shift();hist.push(voice.level());const b=document.getElementById('bars');if(b)[...b.children].forEach((x,i)=>x.style.transform=`scaleY(${.12+hist[i]*.88})`);
+  if(s>=MAX_SECONDS)A.voice()},120)},
 vid:async()=>{if(video?.startedAt){clearInterval(recT);const r=video;video=null;st.ho.video=await r.stop();render();return}
  if(video){video.start();render();const cam=document.getElementById('cam');if(cam){cam.srcObject=video.stream;cam.muted=true;cam.play().catch(()=>{})}
   recT=setInterval(()=>{if(!video)return;const s=video.elapsed();const e=document.getElementById('vt');if(e)e.textContent=`Recording ${mmss(s)}`;if(s>=30)A.vid()},250);return}
