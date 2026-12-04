@@ -1,7 +1,7 @@
 // Service worker: keeps the app working with no signal (e.g. on a sleepover shift).
 // Bump VERSION when the list of files changes.
 
-const VERSION = 'carenotes-v0.3.1';
+const VERSION = 'carenotes-v0.5.0';
 const FILES = [
   './',
   './index.html',
@@ -18,6 +18,12 @@ const FILES = [
   './src/lib/csv.js',
   './src/lib/checklist.js',
   './src/lib/checks.js',
+  './src/lib/trends.js',
+  './src/lib/sync.js',
+  './src/config.js',
+  './src/cloud.js',
+  './src/syncer.js',
+  './vendor/supabase-js-2.119.2.umd.js',
 ];
 
 self.addEventListener('install', (event) => {
